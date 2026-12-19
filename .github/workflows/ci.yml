@@ -49,3 +49,32 @@ jobs:
           trap 'kill "$pid"' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health
           python checks/console.py
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the Compose quick start and restart behavior
+        run: |
+          docker compose up --build -d
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health
+          curl -fsS -H 'Content-Type: application/json' -H 'X-Actor: local' -H 'X-Role: requester' \
+            -d '{"title":"Refresh catalog","idempotency_key":"smoke-1","target_service":"catalog"}' \
+            http://127.0.0.1:8000/api/workflows > created.json
+          docker compose restart relaydesk
+          curl --retry 10 --retry-connrefused --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8000/api/workflows -o saved.json
+          python - <<'PY'
+          import json
+          with open("created.json") as f:
+              creation = json.load(f)
+          with open("saved.json") as f:
+              saved = json.load(f)
+          assert creation["planner"]["engine"] == "cpp20"
+          assert saved == [creation["workflow"]]
+          print("The original request survived a container restart.")
+          PY
+      - if: always()
+        run: docker compose down
