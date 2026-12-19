@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RelayDesk | Crash recovery</title>
+<style>
+:root {color-scheme:dark;--ink:#f1f5f8;--sub:#acbdcb;--paper:#101a24;--edge:#2a3a4a;--mint:#73e1bb;--gold:#ffcb76}
+* {box-sizing:border-box}
+body {width:min(1100px,92%);margin:auto;background:#091119;color:var(--ink);font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.row,.key {display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}
+header,footer {padding:18px 0;border-bottom:1px solid var(--edge)}
+header strong {font-size:20px;letter-spacing:-.04em}
+header b {display:inline-block;background:var(--mint);border-radius:7px;margin-right:8px;padding:1px 7px;color:#0a2020}
+small,.kicker,legend {font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.07em;color:var(--mint);text-transform:uppercase}
+h1,h2,p,fieldset {margin:0}
+h1 {font-size:clamp(37px,5.1vw,62px);line-height:1.06;letter-spacing:-.055em;margin:10px 0 14px}
+h2 {font-size:clamp(22px,3vw,30px);line-height:1.2;letter-spacing:-.035em;margin:10px 0}
+p,footer {color:var(--sub)}
+.hero {padding:36px 0;display:grid;grid-template-columns:1.45fr 1fr;gap:35px;align-items:center}
+.metrics {display:flex;gap:20px;justify-content:space-between}
+.metrics p {font-size:14px;max-width:9em}
+.metrics strong {display:block;font-size:clamp(32px,4vw,50px);line-height:1.25;letter-spacing:-.04em;color:var(--mint)}
+.lab {background:var(--paper);border:1px solid var(--edge);border-radius:19px;display:grid;grid-template-columns:minmax(240px,31%) minmax(0,1fr)}
+aside,article {padding:clamp(18px,2.7vw,30px);min-width:0}
+aside {border-right:1px solid var(--edge)}
+button,select {font:inherit;cursor:pointer;border-radius:8px;border:1px solid #425365;background:#152432;color:var(--ink);padding:10px 12px;text-align:left}
+button:focus-visible,select:focus-visible,a:focus-visible {outline:3px solid white;outline-offset:3px}
+select {width:100%;min-height:45px;font-size:15px;margin:10px 0 25px}
+fieldset {padding:0;border:0;min-width:0}
+legend {padding:0 0 9px}
+#stages {display:grid;gap:8px}
+#stages button {display:flex;align-items:center;gap:10px;font-size:15px;line-height:1.35;min-height:56px}
+button span {font:600 13px ui-monospace,monospace;opacity:.8}
+button:hover {border-color:var(--mint)}
+button[aria-pressed=true] {color:#07231c;border-color:var(--mint);background:var(--mint);font-weight:650}
+#explain {min-height:3.2em}
+#phase {color:var(--gold)}
+.chart {margin:20px 0}
+.key {font-size:13px;color:var(--sub);justify-content:flex-start;margin-bottom:12px}
+.key i,.strip i {background:#263847;border-radius:4px;display:inline-block}
+.key i {width:11px;height:11px;margin-right:6px}
+.key .done,.strip .done {background:var(--mint);color:#09231c}
+.key .new,.strip .new {background:#98bffb;color:#0a1a33}
+.strip {display:grid;gap:5px;grid-template-columns:repeat(10,1fr);margin:6px 0 12px}
+.strip i {text-align:center;padding:7px 0;font:600 13px ui-monospace,monospace;color:var(--sub)}
+.strip .focus {box-shadow:0 0 0 2px var(--gold)}
+.row {font-size:14px;color:var(--sub)}
+.row strong {font-size:15px;color:var(--ink)}
+#switch {display:flex;gap:7px;margin:20px 0 12px}
+#switch button {font-size:14px;padding:8px 13px}
+.note {background:#0a141d;border-radius:10px;padding:14px 16px;font-size:15px}
+.note strong {color:var(--mint)}
+details {margin:20px 0}
+summary {font-weight:600;cursor:pointer}
+details p {margin:10px 0}
+code {overflow-wrap:anywhere;color:var(--mint)}
+footer {border-top:1px solid var(--edge);border-bottom:0;font-size:14px;align-items:center}
+a {color:var(--mint)}
+@media (max-width:820px) {
+ .lab,.hero {grid-template-columns:minmax(0,1fr)}
+ .hero {gap:15px;padding:24px 0}
+ aside {border:0;border-bottom:1px solid var(--edge)}
+ #stages {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #stages button {font-size:14px;padding:9px;gap:7px}
+ .metrics {gap:12px;justify-content:space-between}
+ .metrics p {font-size:13px}
+ #explain {min-height:0}
+ .strip {gap:4px}
+ .strip i {font-size:11px}
+ .row {gap:4px}
+}
+</style>
+</head>
+<body>
+<header><strong><b aria-hidden="true">↳</b>RelayDesk</strong><small>Recovery tests</small></header>
+<main>
+<section class="hero">
+<div><div class="kicker">SQLite · Process restart</div>
+<h1>Did the event arrive?</h1>
+<p>A worker can stop after saving an event but before confirming it. Explore 40 recorded crashes across three synthetic workflows.</p></div>
+<div class="metrics">
+<p><strong id="passed"></strong>runs recovered</p>
+<p><strong id="duplicates"></strong>retries recognized</p>
+<p><strong id="pending"></strong>events left pending</p>
+</div>
+</section>
+<noscript>Enable JavaScript to explore the recorded runs.</noscript>
+<section class="lab" aria-label="Recorded crash replay">
+<aside>
+<label for="event" class="kicker">Event to interrupt</label>
+<select id="event"></select>
+<fieldset><legend>Stop the worker</legend><div id="stages"></div></fieldset>
+</aside>
+<article>
+<small id="phase"></small>
+<h2 id="headline"></h2>
+<p id="explain"></p>
+<div id="switch" role="group" aria-label="Database snapshot">
+<button type="button" id="before" aria-pressed="true">At crash</button>
+<button type="button" id="after" aria-pressed="false">After restart</button>
+</div>
+<div class="chart" aria-live="polite">
+<div class="key"><span><i class="done"></i>Saved</span><span><i class="new"></i>Recovered</span><span><i></i>Pending</span></div>
+<div class="row">Receiver receipts<strong id="receipts"></strong></div>
+<div class="strip" id="received" aria-hidden="true"></div>
+<div class="row">Source acknowledgements<strong id="acks"></strong></div>
+<div class="strip" id="acknowledged" aria-hidden="true"></div>
+</div>
+<p class="note" id="note"></p>
+</article>
+</section>
+<details>
+<summary>How the test works</summary>
+<p>Each run uses two fresh SQLite databases and ten events. Catalog delivery fails, goes to a dead letter queue, and succeeds after replay. A reviewer rejects the billing request. Inventory succeeds on the first attempt.</p>
+<p>A separate process exits abruptly at the selected point. The test reopens both files, checks their contents, advances an injected clock to lease expiry, and drains the remaining queue. It compares every receipt and the latest workflow state with the source, then checks that an extra restart does no work.</p>
+<p>This shows recovery from worker exits on one machine. It does not test power loss or delivery to an external service. Run <code>python -m checks.recovery</code> from the repository to repeat the experiment.</p>
+</details>
+</main>
+<footer><span>Recorded locally · 10 events per run</span><a id="download" download="RelayDesk-Recovery.json">Save the measured results ↓</a></footer>
+<script type="application/json" id="measurements">
+{"events_per_trial":10,"trials":[{"event":1,"kind":"workflow.created","stage":"claimed","before_ack":0,"before_receipts":0,"applied":10,"duplicate":0,"acknowledged":10,"pending":0,"final_receipts":10,"final_ack":10},{"event":1,"kind":"workflow.created","stage":"uncommitted","before_ack":0,"before_receipts":0,"applied":10,"duplicate":0,"acknowledged":10,"pending":0,"final_receipts":10,"final_ack":10},{"event":1,"kind":"workflow.created","stage":"received","before_ack":0,"before_receipts":1,"applied":9,"duplicate":1,"acknowledged":10,"pending":0,"final_receipts":10,"final_ack":10},{"event":1,"kind":"workflow.created","stage":"acknowledged","before_ack":1,"before_receipts":1,"applied":9,"duplicate":0,"acknowledged":9,"pending":0,"final_receipts":10,"final_ack":10},{"event":2,"kind":"workflow.approved","stage":"claimed","before_ack":1,"before_receipts":1,"applied":9,"duplicate":0,"acknowledged":9,"pending":0,"final_receipts":10,"final_ack":10},{"event":2,"kind":"workflow.approved","stage":"uncommitted","before_ack":1,"before_receipts":1,"applied":9,"duplicate":0,"acknowledged":9,"pending":0,"final_receipts":10,"final_ack":10},{"event":2,"kind":"workflow.approved","stage":"received","before_ack":1,"before_receipts":2,"applied":8,"duplicate":1,"acknowledged":9,"pending":0,"final_receipts":10,"final_ack":10},{"event":2,"kind":"workflow.approved","stage":"acknowledged","before_ack":2,"before_receipts":2,"applied":8,"duplicate":0,"acknowledged":8,"pending":0,"final_receipts":10,"final_ack":10},{"event":3,"kind":"workflow.dead_lettered","stage":"claimed","before_ack":2,"before_receipts":2,"applied":8,"duplicate":0,"acknowledged":8,"pending":0,"final_receipts":10,"final_ack":10},{"event":3,"kind":"workflow.dead_lettered","stage":"uncommitted","before_ack":2,"before_receipts":2,"applied":8,"duplicate":0,"acknowledged":8,"pending":0,"final_receipts":10,"final_ack":10},{"event":3,"kind":"workflow.dead_lettered","stage":"received","before_ack":2,"before_receipts":3,"applied":7,"duplicate":1,"acknowledged":8,"pending":0,"final_receipts":10,"final_ack":10},{"event":3,"kind":"workflow.dead_lettered","stage":"acknowledged","before_ack":3,"before_receipts":3,"applied":7,"duplicate":0,"acknowledged":7,"pending":0,"final_receipts":10,"final_ack":10},{"event":4,"kind":"workflow.replayed","stage":"claimed","before_ack":3,"before_receipts":3,"applied":7,"duplicate":0,"acknowledged":7,"pending":0,"final_receipts":10,"final_ack":10},{"event":4,"kind":"workflow.replayed","stage":"uncommitted","before_ack":3,"before_receipts":3,"applied":7,"duplicate":0,"acknowledged":7,"pending":0,"final_receipts":10,"final_ack":10},{"event":4,"kind":"workflow.replayed","stage":"received","before_ack":3,"before_receipts":4,"applied":6,"duplicate":1,"acknowledged":7,"pending":0,"final_receipts":10,"final_ack":10},{"event":4,"kind":"workflow.replayed","stage":"acknowledged","before_ack":4,"before_receipts":4,"applied":6,"duplicate":0,"acknowledged":6,"pending":0,"final_receipts":10,"final_ack":10},{"event":5,"kind":"workflow.succeeded","stage":"claimed","before_ack":4,"before_receipts":4,"applied":6,"duplicate":0,"acknowledged":6,"pending":0,"final_receipts":10,"final_ack":10},{"event":5,"kind":"workflow.succeeded","stage":"uncommitted","before_ack":4,"before_receipts":4,"applied":6,"duplicate":0,"acknowledged":6,"pending":0,"final_receipts":10,"final_ack":10},{"event":5,"kind":"workflow.succeeded","stage":"received","before_ack":4,"before_receipts":5,"applied":5,"duplicate":1,"acknowledged":6,"pending":0,"final_receipts":10,"final_ack":10},{"event":5,"kind":"workflow.succeeded","stage":"acknowledged","before_ack":5,"before_receipts":5,"applied":5,"duplicate":0,"acknowledged":5,"pending":0,"final_receipts":10,"final_ack":10},{"event":6,"kind":"workflow.created","stage":"claimed","before_ack":5,"before_receipts":5,"applied":5,"duplicate":0,"acknowledged":5,"pending":0,"final_receipts":10,"final_ack":10},{"event":6,"kind":"workflow.created","stage":"uncommitted","before_ack":5,"before_receipts":5,"applied":5,"duplicate":0,"acknowledged":5,"pending":0,"final_receipts":10,"final_ack":10},{"event":6,"kind":"workflow.created","stage":"received","before_ack":5,"before_receipts":6,"applied":4,"duplicate":1,"acknowledged":5,"pending":0,"final_receipts":10,"final_ack":10},{"event":6,"kind":"workflow.created","stage":"acknowledged","before_ack":6,"before_receipts":6,"applied":4,"duplicate":0,"acknowledged":4,"pending":0,"final_receipts":10,"final_ack":10},{"event":7,"kind":"workflow.rejected","stage":"claimed","before_ack":6,"before_receipts":6,"applied":4,"duplicate":0,"acknowledged":4,"pending":0,"final_receipts":10,"final_ack":10},{"event":7,"kind":"workflow.rejected","stage":"uncommitted","before_ack":6,"before_receipts":6,"applied":4,"duplicate":0,"acknowledged":4,"pending":0,"final_receipts":10,"final_ack":10},{"event":7,"kind":"workflow.rejected","stage":"received","before_ack":6,"before_receipts":7,"applied":3,"duplicate":1,"acknowledged":4,"pending":0,"final_receipts":10,"final_ack":10},{"event":7,"kind":"workflow.rejected","stage":"acknowledged","before_ack":7,"before_receipts":7,"applied":3,"duplicate":0,"acknowledged":3,"pending":0,"final_receipts":10,"final_ack":10},{"event":8,"kind":"workflow.created","stage":"claimed","before_ack":7,"before_receipts":7,"applied":3,"duplicate":0,"acknowledged":3,"pending":0,"final_receipts":10,"final_ack":10},{"event":8,"kind":"workflow.created","stage":"uncommitted","before_ack":7,"before_receipts":7,"applied":3,"duplicate":0,"acknowledged":3,"pending":0,"final_receipts":10,"final_ack":10},{"event":8,"kind":"workflow.created","stage":"received","before_ack":7,"before_receipts":8,"applied":2,"duplicate":1,"acknowledged":3,"pending":0,"final_receipts":10,"final_ack":10},{"event":8,"kind":"workflow.created","stage":"acknowledged","before_ack":8,"before_receipts":8,"applied":2,"duplicate":0,"acknowledged":2,"pending":0,"final_receipts":10,"final_ack":10},{"event":9,"kind":"workflow.approved","stage":"claimed","before_ack":8,"before_receipts":8,"applied":2,"duplicate":0,"acknowledged":2,"pending":0,"final_receipts":10,"final_ack":10},{"event":9,"kind":"workflow.approved","stage":"uncommitted","before_ack":8,"before_receipts":8,"applied":2,"duplicate":0,"acknowledged":2,"pending":0,"final_receipts":10,"final_ack":10},{"event":9,"kind":"workflow.approved","stage":"received","before_ack":8,"before_receipts":9,"applied":1,"duplicate":1,"acknowledged":2,"pending":0,"final_receipts":10,"final_ack":10},{"event":9,"kind":"workflow.approved","stage":"acknowledged","before_ack":9,"before_receipts":9,"applied":1,"duplicate":0,"acknowledged":1,"pending":0,"final_receipts":10,"final_ack":10},{"event":10,"kind":"workflow.succeeded","stage":"claimed","before_ack":9,"before_receipts":9,"applied":1,"duplicate":0,"acknowledged":1,"pending":0,"final_receipts":10,"final_ack":10},{"event":10,"kind":"workflow.succeeded","stage":"uncommitted","before_ack":9,"before_receipts":9,"applied":1,"duplicate":0,"acknowledged":1,"pending":0,"final_receipts":10,"final_ack":10},{"event":10,"kind":"workflow.succeeded","stage":"received","before_ack":9,"before_receipts":10,"applied":0,"duplicate":1,"acknowledged":1,"pending":0,"final_receipts":10,"final_ack":10},{"event":10,"kind":"workflow.succeeded","stage":"acknowledged","before_ack":10,"before_receipts":10,"applied":0,"duplicate":0,"acknowledged":0,"pending":0,"final_receipts":10,"final_ack":10}]}
+</script>
+<script>
+const byId = id => document.getElementById(id)
+const data = JSON.parse(byId('measurements').textContent)
+const {trials, events_per_trial: total} = data
+const stages = [
+  ['claimed', 'After claim', 'Only the lease survived.', 'The first worker reserved the event and exited before delivery. The next worker waits for the lease to expire.'],
+  ['uncommitted', 'During the write', 'The unfinished write rolled back.', 'The worker inserted the receipt and stopped before updating the workflow. Both writes belong to one transaction. Neither survived.'],
+  ['received', 'Before confirmation', 'The receiver is one event ahead.', 'The receiver saved the receipt and workflow together. The worker stopped before telling the source. The next worker can recognize the retry.'],
+  ['acknowledged', 'After confirmation', 'Both databases agree.', 'The source recorded the acknowledgement before the worker exited. The interrupted event is complete.']
+]
+const picker = byId('event')
+let stage = 'received'
+let restart = false
+const sum = field => trials.reduce((n,r)=>n+r[field],0)
+byId('passed').textContent = trials.filter(r=>r.final_receipts===total && r.final_ack===total && !r.pending).length
+byId('duplicates').textContent = sum('duplicate')
+byId('pending').textContent = sum('pending')
+byId('download').href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+for (const row of trials.filter(r=>r.stage==='claimed')) {
+  const name = row.event<=5?'Catalog':row.event<=7?'Billing':'Inventory'
+  const kind = row.kind.split('.')[1].replaceAll('_',' ')
+  picker.add(new Option(row.event+' · '+name+' / '+kind,row.event))
+}
+picker.value = '4'
+for (const [i,[id,label]] of stages.entries()) {
+  const btn = document.createElement('button')
+  btn.value=id
+  const index = document.createElement('span')
+  index.textContent='0'+(i+1)
+  btn.append(index,label)
+  btn.onclick=()=>{stage=id;draw(false)}
+  byId('stages').append(btn)
+}
+function strip(id,label,before,after,event) {
+  const bar = byId(id)
+  bar.replaceChildren()
+  const n = restart?after:before
+  byId(label).textContent = n+' / '+total
+  for (let i=1;i<=total;i++) {
+    const square = document.createElement('i')
+    square.textContent = i
+    if (i<=n) square.className=i<=before?'done':'new'
+    if (i===event) square.classList.add('focus')
+    bar.append(square)
+  }
+}
+function draw(recovered) {
+  restart = recovered
+  const row = trials.find(r=>r.event===Number(picker.value)&&r.stage===stage)
+  const [,,title,description] = stages.find(s=>s[0]===stage)
+  for (const btn of byId('stages').children) btn.setAttribute('aria-pressed',String(btn.value===stage))
+  byId('before').setAttribute('aria-pressed',String(!restart))
+  byId('after').setAttribute('aria-pressed',String(restart))
+  byId('phase').textContent='Event '+row.event+' of '+total+' · '+row.kind.split('.')[1].replaceAll('_',' ')
+  byId('headline').textContent=restart?'All ten events are confirmed.':title
+  byId('explain').textContent=restart?(row.duplicate?
+    'The receiver matched the stored copy of event '+row.event+'. The worker confirmed it without applying the same change again.':
+    row.applied?'The next worker resumed at event '+(row.before_ack+1)+'. Each remaining event was applied once.':
+    'The queue was already empty. Restarting the worker had no effect.'):description
+  strip('received','receipts',row.before_receipts,row.final_receipts,row.event)
+  strip('acknowledged','acks',row.before_ack,row.final_ack,row.event)
+  const label=document.createElement('strong')
+  label.textContent='On restart  '
+  byId('note').replaceChildren(label,' · '+row.applied+' newly applied · '+row.duplicate+
+    ' repeated · '+row.acknowledged+' confirmed · '+row.pending+' pending')
+}
+picker.onchange=()=>draw(false)
+byId('before').onclick=()=>draw(false)
+byId('after').onclick=()=>draw(true)
+draw(false)
+</script>
+</body>
+</html>
