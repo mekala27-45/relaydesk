@@ -9,7 +9,7 @@ RelayDesk is a local workflow console for trying that race, simulating failed de
 ## Try it
 
 ```sh
-docker compose up --build
+docker compose up --build --wait
 ```
 
 Open [localhost:8000](http://127.0.0.1:8000) and choose **Run approval race**. The console prepares a signed decision for each of 50 simulated reviewers, then sends the approvals against version 1. The outlined square shows whose decision was recorded. The other requests should receive HTTP 409. The separate Python benchmark uses a thread barrier to coordinate the same experiment without browser connection limits.
