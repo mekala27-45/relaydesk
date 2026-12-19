@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RelayDesk | Approval queue</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>RelayDesk <span class="demo-tag">LOCAL DEMO</span></h1>
+      <p class="subtitle">Workflow approvals and delivery retries · Simulated identities</p>
+    </div>
+    <div class="controls">
+      <label class="role-label">Actor
+        <input id="actorInput" type="text" value="local-dev" style="width:120px" />
+      </label>
+      <label class="role-label">Role
+        <select id="roleSelect">
+          <option value="admin">admin</option>
+          <option value="approver">approver</option>
+          <option value="requester">requester</option>
+        </select>
+      </label>
+      <span id="sseStatus" class="badge">SSE: connecting</span>
+    </div>
+  </header>
+
+  <section class="race" aria-labelledby="raceTitle">
+    <div>
+      <div class="eyebrow">CONCURRENCY TEST</div>
+      <h2 id="raceTitle">One request. Fifty reviewers.</h2>
+      <p>Give each reviewer a signed approval for version 1. Send them together and count which decisions stick.</p>
+      <button class="btn primary" type="button" id="raceButton">Run approval race</button>
+    </div>
+    <div class="visual">
+      <div id="raceCells" aria-hidden="true"></div>
+      <div id="raceResult" role="status">Ready for 50 decisions</div>
+    </div>
+  </section>
+
+  <section class="kpis">
+    <div class="card"><div class="k-label">Total Workflows</div><div id="kpiTotal" class="k-val">0</div></div>
+    <div class="card"><div class="k-label">Pending Approval</div><div id="kpiPending" class="k-val warn">0</div></div>
+    <div class="card"><div class="k-label">Succeeded</div><div id="kpiOk" class="k-val ok">0</div></div>
+    <div class="card"><div class="k-label">Dead Lettered</div><div id="kpiDlq" class="k-val bad">0</div></div>
+    <div class="card"><div class="k-label">Outbox Pending</div><div id="kpiOutbox" class="k-val accent">0</div></div>
+    <div class="card"><div class="k-label">Audit Events</div><div id="kpiAudit" class="k-val">0</div></div>
+  </section>
+
+  <section class="card form-panel">
+    <h2>Create a test request</h2>
+    <form id="createForm" class="form-grid">
+      <input id="wfTitle" aria-label="Request title" minlength="3" maxlength="160" type="text" placeholder="Title (e.g., Rotate staging key)" required />
+      <input id="wfService" aria-label="Target service" minlength="2" maxlength="64" type="text" placeholder="Target service (e.g., billing-api)" required />
+      <input id="wfKey" aria-label="Idempotency key" minlength="3" maxlength="128" type="text" placeholder="Idempotency key (e.g., req-2026-01)" required />
+      <button type="submit" class="btn primary">Create Workflow</button>
+    </form>
+    <p id="toast" role="status" class="toast"></p>
+  </section>
+
+  <main class="grid-main">
+    <section class="card">
+      <h2>Workflows</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Title</th>
+              <th>Service</th>
+              <th>Shard</th>
+              <th>State</th>
+              <th>Ver</th>
+              <th>Attempts</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="wfBody"><tr><td colspan="8">Loading workflows…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card">
+        <h2>Circuit Breakers</h2>
+        <div id="breakers"></div>
+      </section>
+      <section class="card">
+        <h2>Live Audit Feed</h2>
+        <ul id="auditFeed" class="audit-list"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

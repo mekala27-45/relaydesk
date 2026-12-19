@@ -1,0 +1,14 @@
+services:
+  relaydesk:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - RELAYDESK_DB=/data/relaydesk.db
+      - RELAYDESK_SECRET=${RELAYDESK_SECRET:-}
+      - RELAYDESK_ENGINE_BIN=/app/engine/build/retry_engine
+    volumes:
+      - relaydesk_data:/data
+
+volumes:
+  relaydesk_data:

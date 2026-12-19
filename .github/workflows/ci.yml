@@ -1,0 +1,51 @@
+name: RelayDesk checks
+on:
+  push:
+    branches: [main, 'candidate/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile retry planner and run native tests
+        run: |
+          mkdir -p engine/build
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror engine/src/retry_engine.cpp -o engine/build/retry_engine
+          ./engine/build/retry_engine --self-test
+      - name: Install application and browser test dependencies
+        run: python -m pip install -r requirements.txt playwright==1.55.0
+      - name: Test API, storage, decision tokens and planner parity
+        run: |
+          node --check web/public/app.js
+          python -m unittest discover -s tests -v
+      - name: Race 50 reviewers with each planner
+        run: |
+          python -m backend.benchmark | tee native.json
+          RELAYDESK_ENGINE_BIN=/nonexistent/retry_engine python -m backend.benchmark | tee fallback.json
+          python - <<'PY'
+          import json
+          for file, engine in [("native.json", "cpp20"), ("fallback.json", "python-fallback")]:
+              with open(file) as stream:
+                  report = json.load(stream)
+              assert report["engine_used"] == engine
+              assert report["outbox_events_recorded"] == 362
+              assert report["race_winners_200"] == 1 and report["race_conflicts_409"] == 49
+          PY
+      - name: Check the connected console in Chrome
+        run: |
+          python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --log-level warning &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health
+          python checks/console.py
